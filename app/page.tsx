@@ -1,65 +1,181 @@
-import Image from "next/image";
+"use client";
+import { useEffect, useState } from "react";
+
+const API_KEY = "675f98e4228940609d071311260802";
 
 export default function Home() {
+  const [city, setCity] = useState("");
+  const [suggestions, setSuggestions] = useState<any[]>([]);
+  const [data, setData] = useState<any>(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  useEffect(() => {
+    if (city.length < 2) {
+      setSuggestions([]);
+      return;
+    }
+
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(
+          `https://api.weatherapi.com/v1/search.json?key=${API_KEY}&q=${encodeURIComponent(city)}`
+        );
+        const json = await res.json();
+        setSuggestions(json);
+      } catch {
+        setSuggestions([]);
+      }
+    }, 100);
+
+    return () => clearTimeout(timer);
+  }, [city]);
+
+  const fetchWeather = async (selectedCity?: string) => {
+    const cityName = selectedCity || city;
+    if (!cityName.trim()) return;
+
+    setLoading(true);
+    setError("");
+    setSuggestions([]);
+
+    try {
+      const res = await fetch(
+        `https://api.weatherapi.com/v1/current.json?key=${API_KEY}&q=${encodeURIComponent(cityName)}`
+      );
+      const json = await res.json();
+      json.error ? setError(json.error.message) : setData(json);
+    } catch {
+      setError("Network error");
+    }
+    setLoading(false);
+  };
+
+  
+  const getBackground = () => {
+    if (!data) {
+      return "url('https://www.howitworksdaily.com/wp-content/uploads/2020/05/sky-4237062_1920.jpg')";
+    }
+
+    const temp = data.current.temp_c;
+
+    
+    if (temp <= 10) {
+      return "url('https://tse3.mm.bing.net/th/id/OIP.KYeUX78evql9Whj7eaC-7AHaE8?rs=1&pid=ImgDetMain&o=7&rm=3')";
+    }
+
+   
+    if (temp >= 30) {
+      return "url('https://cdn.shopify.com/s/files/1/1772/0301/products/TH_142.jpg?v=1575938664')";
+    }
+
+    return "url('https://thumbs.dreamstime.com/b/natural-sky-texture-featuring-soft-blue-clouds-ideal-backgrounds-atmospheric-imagery-natural-blue-cloudy-sky-background-367009014.jpg')";
+  };
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <main
+      className="min-h-screen w-full bg-cover bg-center flex items-center justify-center px-4"
+      style={{ backgroundImage: getBackground() }}
+      
+    >
+      
+      {/* Overlay */}
+      <div className="absolute inset-0 bg-black/40"></div>
+
+      {/* Card */}
+      <div className="relative z-10 w-full max-w-md bg-white/20 backdrop-blur-xl rounded-3xl shadow-2xl p-6 text-white">
+        <h1 className="text-3xl font-bold text-center mb-1">
+          Weather App
+        </h1>
+
+        <p className="text-center text-gray-200 mb-5">
+          Clean sky-based UI
+        </p>
+
+        {/* Search */}
+        <input
+          type="text"
+          placeholder="Search any city"
+          value={city}
+          onChange={(e) => setCity(e.target.value)}
+          className="w-full px-5 py-4 rounded-full bg-white text-black text-lg
+                     focus:outline-none focus:ring-4 focus:ring-white/60"
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
+
+        {/* Dropdown */}
+
+       {suggestions.length > 0 && (
+          <ul className="bg-white text-black rounded-2xl mt-2 max-h-44 overflow-y-auto shadow-lg">
+            {suggestions.map((item, i) => (
+              <li
+                key={i}
+                onClick={() => {
+                  const name = `${item.name}, ${item.country}`;
+                  setCity(name);
+                  fetchWeather(name);
+                }}
+                className="px-4 py-3 hover:bg-gray-100 cursor-pointer text-sm"
+              >
+                {item.name}, {item.region}, {item.country}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <button
+          onClick={() => fetchWeather()}
+          className="w-full mt-4 py-4 rounded-full text-lg font-semibold bg-black/70 hover:bg-black/80"
+        >
+          Get Weather
+        </button>
+
+        {loading && <p className="mt-4 text-center">Loading...</p>}
+        {error && <p className="mt-4 text-center text-red-300">{error}</p>}
+
+        {data && (
+          <div className="mt-6 text-center">
+            <h2 className="text-2xl font-semibold">
+              {data.location.name}, {data.location.country}
+            </h2>
+
+            <img
+              src={data.current.condition.icon}
+              alt="icon"
+              className="mx-auto my-3"
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+
+            <p className="text-6xl font-bold">
+              {data.current.temp_c}°
+            </p>
+
+            <p className="text-gray-200 capitalize mb-6">
+              {data.current.condition.text}
+            </p>
+
+            {/* Weather Details */}
+            <div className="grid grid-cols-2 gap-4">
+              <div className="bg-slate-900/80 rounded-2xl p-4">
+                💧 Humidity
+                <p className="text-xl font-semibold">{data.current.humidity}%</p>
+              </div>
+
+              <div className="bg-slate-900/80 rounded-2xl p-4">
+                🌬 Wind
+                <p className="text-xl font-semibold">{data.current.wind_kph} km/h</p>
+              </div>
+
+              <div className="bg-slate-900/80 rounded-2xl p-4">
+                🌡 Feels Like
+                <p className="text-xl font-semibold">{data.current.feelslike_c}°</p>
+              </div>
+
+              <div className="bg-slate-900/80 rounded-2xl p-4">
+                👁 Visibility
+                <p className="text-xl font-semibold">{data.current.vis_km} km</p>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </main>
   );
 }
